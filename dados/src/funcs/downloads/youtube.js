@@ -1,16 +1,19 @@
 /**
  * YouTube.js - Versão Blindada Soberano 👑
- * Local: dados/src/funcs/downloads/YouTube.js
- * INTEGRAÇÃO TOTAL: Spider-X (Paga) + Fallback Seguro
+ * Local: dados/src/funcs/downloads/youtube.js
+ * INTEGRAÇÃO TOTAL: API Própria (Dev Soberano) + Fallback Seguro (Axios)
+ * @author ༄ Đev Šoberano ×͜×
+ * @link https://github.com/leandromemes
+ * @project Gotica Bot
  */
 
-import yts from 'yt-search';
 import axios from 'axios';
+import fs from 'fs';
+import yts from 'yt-search';
 
 const CONFIG = {
-    API_PLAY: 'https://api.spiderx.com.br/api/downloads/play-audio',
-    API_LINK: 'https://api.spiderx.com.br/api/downloads/yt-mp3',
-    SPIDER_KEY: '3edfB5m8XuOFVPijpgGE', 
+    API_URL: 'https://api.devsoberano.com',
+    API_KEY: 'sb_bot_gotica_8f9a2b',
     API_FREE: 'https://api.vreden.my.id/api/ytmp3?url=',
     TIMEOUT: 60000,
     USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -52,52 +55,70 @@ export async function search(query) {
 export async function mp3(url_or_query) {
     try {
         const isUrl = url_or_query.match(/(https?:\/\/)/gi);
-        let s = { ok: false };
-        
-        // Se não for URL, faz a busca para garantir que o index.js receba os dados do vídeo
+        let queryFinal = url_or_query;
+        let videoData = null;
+
         if (!isUrl) {
-            s = await search(url_or_query);
+            const s = await search(url_or_query);
             if (!s.ok) return s;
+            queryFinal = s.data.title;
+            videoData = s.data;
         }
 
-        const queryFinal = isUrl ? url_or_query : s.data.title;
-        const endpoint = isUrl ? CONFIG.API_LINK : CONFIG.API_PLAY;
-        const param = isUrl ? 'url' : 'search';
-
-        // --- TENTATIVA 1: SPIDER-X ---
+        // --- TENTATIVA 1: API PRÓPRIA (DEV SOBERANO) ---
         try {
-            console.log(`🚀 Spider-X: Solicitando via ${param}...`);
-            const resSpider = await axios.get(`${endpoint}?${param}=${encodeURIComponent(queryFinal)}&api_key=${CONFIG.SPIDER_KEY}`, { 
-                timeout: CONFIG.TIMEOUT 
+            console.log(`🚀 Dev Soberano API: Consultando /play...`);
+            const endpoint = `${CONFIG.API_URL}/play`;
+            
+            const resApi = await axios.get(endpoint, {
+                params: {
+                    search: queryFinal,
+                    apikey: CONFIG.API_KEY,
+                    api_key: CONFIG.API_KEY
+                },
+                timeout: CONFIG.TIMEOUT,
+                headers: { 'User-Agent': CONFIG.USER_AGENT }
             });
             
-            const result = resSpider.data;
-            const downloadUrl = result?.url;
+            const data = resApi.data;
+            
+            if (data && (data.url || data.file)) {
+                let audioBuffer = null;
+                const caminhoLocal = data.file ? String(data.file).trim() : '';
 
-            if (downloadUrl) {
-                const buffer = await getBuffer(downloadUrl);
-                if (buffer) {
+                if (caminhoLocal && fs.existsSync(caminhoLocal)) {
+                    audioBuffer = fs.readFileSync(caminhoLocal);
+                } else if (data.url) {
+                    let urlDownload = data.url.trim();
+                    if (urlDownload.includes('localhost:3000')) {
+                        urlDownload = urlDownload.replace('http://localhost:3000', CONFIG.API_URL);
+                    }
+                    audioBuffer = await getBuffer(urlDownload);
+                }
+
+                if (audioBuffer) {
                     return { 
                         ok: true, 
-                        buffer, 
-                        filename: `${(result.title || s.data?.title || 'audio').replace(/[^\w\s]/gi, '')}.mp3`, 
-                        title: result.title || s.data?.title || 'YouTube Audio', 
-                        thumbnail: result.thumbnail || s.data?.thumbnail || '',
-                        author: result.channel?.name || s.data?.author || 'YouTube',
-                        videoId: s.data?.videoId || ''
+                        buffer: audioBuffer, 
+                        filename: `${(data.title || videoData?.title || 'audio').replace(/[^\w\s]/gi, '')}.mp3`, 
+                        title: data.title || videoData?.title || 'YouTube Audio', 
+                        thumbnail: data.thumbnail || videoData?.thumbnail || '',
+                        author: data.channel?.name || videoData?.author || 'YouTube',
+                        videoId: videoData?.videoId || ''
                     };
                 }
             }
         } catch (e) {
-            console.log(`⚠️ Spider-X falhou: ${e.message}. Indo para reserva.`);
+            console.log(`⚠️ API Própria falhou: ${e.message}. Indo para reserva.`);
         }
 
-        // --- TENTATIVA 2: API FREE (Só se tiver a URL do vídeo) ---
-        const videoUrl = isUrl ? url_or_query : s.data?.url;
+        // --- TENTATIVA 2: API FREE (Fallback) ---
+        const videoUrl = isUrl ? url_or_query : videoData?.url;
         if (videoUrl) {
             try {
                 const resFree = await axios.get(`${CONFIG.API_FREE}${encodeURIComponent(videoUrl)}`, { timeout: 20000 });
-                const freeUrl = resFree.data?.result?.download?.url;
+                const freeData = resFree.data;
+                const freeUrl = freeData?.result?.download?.url;
                 
                 if (freeUrl) {
                     const buffer = await getBuffer(freeUrl);
@@ -105,10 +126,10 @@ export async function mp3(url_or_query) {
                         ok: true, 
                         buffer, 
                         filename: `audio.mp3`, 
-                        title: s.data?.title || 'YouTube Audio', 
-                        thumbnail: s.data?.thumbnail || '',
-                        author: s.data?.author || 'YouTube',
-                        videoId: s.data?.videoId || ''
+                        title: videoData?.title || 'YouTube Audio', 
+                        thumbnail: videoData?.thumbnail || '',
+                        author: videoData?.author || 'YouTube',
+                        videoId: videoData?.videoId || ''
                     };
                 }
             } catch (e) {

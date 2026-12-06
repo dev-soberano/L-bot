@@ -1358,6 +1358,23 @@ let _cachedWAVersion = null;
 
 async function getWAVersion() {
     if (_cachedWAVersion) return _cachedWAVersion;
+    // WhatsApp rejeita build velha do web client (405 client_too_old).
+    // Busca a revisao live servida pelo proprio WhatsApp (sw.js), com
+    // fallback para a versao do repositorio do Baileys.
+    try {
+        const res = await fetch('https://web.whatsapp.com/sw.js', {
+            headers: { 'cache-control': 'no-cache', 'user-agent': 'Mozilla/5.0' }
+        });
+        const texto = await res.text();
+        const m = texto.match(/client_revision\D+(\d+)/);
+        if (m) {
+            _cachedWAVersion = [2, 3000, Number(m[1])];
+            return _cachedWAVersion;
+        }
+        console.log('[WA-VER] client_revision nao encontrado no sw.js');
+    } catch (err) {
+        console.log('[WA-VER] Falha ao buscar versao live: ' + err.message);
+    }
     const { version } = await fetchLatestBaileysVersion();
     _cachedWAVersion = version;
     return version;
