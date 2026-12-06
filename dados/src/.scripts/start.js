@@ -230,6 +230,10 @@ async function checkAutoConnect() {
 }
 
 async function promptConnectionMethod() {
+  if (!process.stdin.isTTY) {
+    info('🖥️ Terminal não interativo detectado (pm2). Usando conexão via QR Code como padrão.');
+    return { method: 'qr' };
+  }
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
