@@ -1344,6 +1344,8 @@ async function performMigration(NazunaSock) {
 
 
 let reconnectAttempts = 0;
+let badSessionAttempts = 0;
+const MAX_BAD_SESSION_ATTEMPTS = 3;
 let isReconnecting = false; 
 let reconnectTimer = null; 
 let forbidden403Attempts = 0; 
@@ -1656,6 +1658,7 @@ async function createBotSocket(authDir) {
                  
                 reconnectAttempts = 0;
                 forbidden403Attempts = 0;
+                badSessionAttempts = 0;
                 console.log(`🔄 Conexão aberta. Inicializando sistema de otimização...`);
 
                     await initializeOptimizedCaches(NazunaSock);
@@ -1773,14 +1776,28 @@ async function createBotSocket(authDir) {
 
                 forbidden403Attempts = 0;
 
-                if (reason === DisconnectReason.badSession || reason === DisconnectReason.loggedOut) {
+                if (reason === DisconnectReason.loggedOut) {
                     await clearAuthDir(authDir);
                     console.log('🔄 Nova autenticação será necessária na próxima inicialização.');
+                } else if (reason === DisconnectReason.badSession) {
+                    badSessionAttempts++;
+                    if (badSessionAttempts < MAX_BAD_SESSION_ATTEMPTS) {
+                        console.log(`⚠️ Sessão rejeitada pelo servidor (500). Mantendo credenciais e tentando reconectar (${badSessionAttempts}/${MAX_BAD_SESSION_ATTEMPTS})...`);
+                    } else {
+                        await clearAuthDir(authDir);
+                        console.log('🔄 Sessão rejeitada repetidamente. Nova autenticação será necessária na próxima inicialização.');
+                    }
                 }
 
 
                 if (reason === DisconnectReason.connectionReplaced) {
-                    console.log('⚠️ Conexão substituída por outra instância. Não reconectando para evitar conflito.');
+                    console.log('⚠️ Conexão substituída por outra instância. Tentando reconectar em 30 segundos...');
+                    if (reconnectTimer) {
+                        clearTimeout(reconnectTimer);
+                    }
+                    reconnectTimer = setTimeout(() => {
+                        startNazu();
+                    }, 30000);
                     return;
                 }
 

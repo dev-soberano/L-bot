@@ -264,12 +264,53 @@ async function promptConnectionMethod() {
   }
 }
 
+const LOCK_FILE = path.join(process.cwd(), 'dados', 'database', '.lbot-instance.lock');
+
+function acquireInstanceLock() {
+  try {
+    if (fsSync.existsSync(LOCK_FILE)) {
+      const pid = parseInt(fsSync.readFileSync(LOCK_FILE, 'utf8').trim(), 10);
+      if (pid && pid !== process.pid) {
+        try {
+          process.kill(pid, 0);
+          return { ok: false, pid };
+        } catch {
+          fsSync.unlinkSync(LOCK_FILE);
+        }
+      }
+    }
+    fsSync.writeFileSync(LOCK_FILE, String(process.pid));
+    return { ok: true };
+  } catch (error) {
+    console.warn('⚠️ Não foi possível gerenciar o lock de instância: ' + error.message);
+    return { ok: true };
+  }
+}
+
+function releaseInstanceLock() {
+  try {
+    if (fsSync.existsSync(LOCK_FILE)) {
+      const pid = parseInt(fsSync.readFileSync(LOCK_FILE, 'utf8').trim(), 10);
+      if (pid === process.pid) fsSync.unlinkSync(LOCK_FILE);
+    }
+  } catch {}
+}
+
+process.on('exit', releaseInstanceLock);
+
 async function main() {
   try {
     setupGracefulShutdown();
     await displayHeader();
     await checkPrerequisites();
     await setupTermuxAutostart();
+
+    const lockResult = acquireInstanceLock();
+    if (!lockResult.ok) {
+      aviso(`🔒 Outra instância do L Bot já está rodando (PID ${lockResult.pid}).`);
+      aviso('👋 Encerrando esta instância para evitar conflito de sessão.');
+      process.exit(0);
+    }
 
     const hasSession = await checkAutoConnect();
     if (hasSession) {
