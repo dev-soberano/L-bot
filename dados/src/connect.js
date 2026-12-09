@@ -18,6 +18,7 @@ import { loadMsgBotOn } from './utils/database.js';
 import { buildUserId } from './utils/helpers.js';
 import { initCaptchaIndex, loadCaptchaJson, saveCaptchaJson } from './utils/captchaIndex.js';
 import CaptchaIndex from './utils/captchaIndex.js';
+import { initAntibotHard } from './utils/antibothard.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const modules = await import('./funcs/exports.js');
@@ -1538,6 +1539,9 @@ async function createBotSocket(authDir) {
             }
             await handleGroupParticipantsUpdate(NazunaSock, inf);
         });
+
+        // ANTI-BOT HARD — verifica quem entra (port do gotica-bot)
+        initAntibotHard(NazunaSock);
 
         let messagesListenerAttached = false;
 

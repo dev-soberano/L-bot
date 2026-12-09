@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 
 import { PerformanceOptimizer, getPerformanceOptimizer } from './utils/performanceOptimizer.js';
 import { recalcEquipmentBonuses } from './utils/equipment.js';
+import { antibotGrupoAtivo, antibotSetGrupo, antibotVarrer } from './utils/antibothard.js';
 import * as ia from './funcs/private/ia.js';
 import * as vipCommandsManager from './utils/vipCommandsManager.js';
 import { getInfo as gdriveGetInfo } from './funcs/utils/gdrive.js';
@@ -27041,6 +27042,31 @@ case 'setprefix':
     await reply("Ocorreu um erro ao alterar o prefixo 💔");
     }
        break;
+case 'antibothard':
+  try {
+    if (!isGroup) return reply("Isso só pode ser usado em grupo 💔");
+    if (!isGroupAdmin) return reply("Você precisa ser adm 💔");
+    const abhAcao = (q || '').trim().toLowerCase();
+    if (abhAcao === 'on') {
+      antibotSetGrupo(from, true);
+      return reply('🛡️ *ANTI-BOT HARD* ativado neste grupo!\n\nQuem entrar com 2+ aparelhos vinculados (bot / WhatsApp Web) será banido na ENTRADA. Admins, dono e o próprio bot ficam isentos.\n\nUse *' + prefix + 'antibothard scan* pra varrer os membros agora.');
+    }
+    if (abhAcao === 'off') {
+      antibotSetGrupo(from, false);
+      return reply('🛡️ Anti-bot hard desativado neste grupo.');
+    }
+    if (abhAcao === 'scan') {
+      const abhRes = await antibotVarrer(from);
+      if (abhRes.erro) return reply('⚠️ ' + abhRes.erro);
+      return reply('🛡️ Scan concluído: ' + abhRes.verificados + ' verificado(s), ' + abhRes.removidos + ' removido(s).');
+    }
+    const abhAtivo = antibotGrupoAtivo(from);
+    return reply('🛡️ *ANTI-BOT HARD*\n\nStatus: ' + (abhAtivo ? 'ON ✅' : 'OFF ❌') + '\n\n• ' + prefix + 'antibothard on — liga\n• ' + prefix + 'antibothard off — desliga\n• ' + prefix + 'antibothard scan — varre os membros agora');
+  } catch (e) {
+    console.error('Erro no antibothard:', e);
+    await reply('Ocorreu um erro 💔');
+  }
+  break;
 case 'antiflood':
   try {
     if (!isGroup) return reply("Isso só pode ser usado em grupo 💔");

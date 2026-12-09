@@ -116,6 +116,7 @@ ${bottomBorder}
 ${menuTopBorder}${separatorIcon} *🔒 SEGURANÇA & PROTEÇÃO*
 ${middleBorder}
 ${middleBorder}${menuItemIcon}${prefix}antiflood
+${middleBorder}${menuItemIcon}${prefix}antibothard
 ${middleBorder}${menuItemIcon}${prefix}antidoc
 ${middleBorder}${menuItemIcon}${prefix}antiloc
 ${middleBorder}${menuItemIcon}${prefix}antifig
